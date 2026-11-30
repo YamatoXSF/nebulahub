@@ -67,7 +67,7 @@ jobs:
             -w /workspace \
             -v "$(pwd)":/workspace \
             openorbisofficial/toolchain:latest \
-            bash -c "make all; echo '--- checking if .dynamic section is now readable (a healthy sign if this toolchain readelf no longer rejects it) ---'; \$OO_PS4_TOOLCHAIN/bin/linux/readelf -d eboot.elf 2>&1 | head -40"
+            bash -c "make eboot.elf; echo '--- make_fself.py --help (the OTHER, completely separate fself tool, never tried yet) ---'; python3 \$OO_PS4_TOOLCHAIN/scripts/make_fself.py --help 2>&1; echo '--- trying it directly on our real eboot.elf ---'; python3 \$OO_PS4_TOOLCHAIN/scripts/make_fself.py eboot.elf eboot.bin 2>&1; ls -la eboot.bin 2>&1"
 
           echo "=== Build artifacts ==="
           ls -lh eboot.elf eboot.bin 2>&1 || true
