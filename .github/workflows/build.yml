@@ -67,7 +67,7 @@ jobs:
             -w /workspace \
             -v "$(pwd)":/workspace \
             openorbisofficial/toolchain:latest \
-            bash -c "echo '=== Finding the real, official hello_world sample (proven to work with this exact SDK) ==='; find \$OO_PS4_TOOLCHAIN -ipath '*hello_world*' 2>/dev/null; find \$OO_PS4_TOOLCHAIN -ipath '*samples*' -maxdepth 3 -type d 2>/dev/null; echo '--- hello_world Makefile (real, working reference) ---'; find \$OO_PS4_TOOLCHAIN -ipath '*hello_world*Makefile*' -exec cat {} \\; 2>/dev/null; echo '--- hello_world main source (real, working reference) ---'; find \$OO_PS4_TOOLCHAIN -ipath '*hello_world*' -iname '*.c*' -exec cat {} \\; 2>/dev/null; echo '--- any sce_module / prx stub files bundled in the SDK ---'; find \$OO_PS4_TOOLCHAIN -iname '*.prx' -o -iname '*.sprx' 2>/dev/null; echo '--- attempting our own create-eboot step for comparison ---'; make all"
+            bash -c "make all; echo '--- checking if .dynamic section is now readable (a healthy sign if this toolchain readelf no longer rejects it) ---'; \$OO_PS4_TOOLCHAIN/bin/linux/readelf -d eboot.elf 2>&1 | head -40"
 
           echo "=== Build artifacts ==="
           ls -lh eboot.elf eboot.bin 2>&1 || true
