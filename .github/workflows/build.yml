@@ -67,7 +67,7 @@ jobs:
             -w /workspace \
             -v "$(pwd)":/workspace \
             openorbisofficial/toolchain:latest \
-            bash -c "make eboot.elf; echo '--- PROGRAM HEADERS / SEGMENTS (the level create-eboot actually works at) ---'; \$OO_PS4_TOOLCHAIN/bin/linux/readelf -l eboot.elf 2>&1; echo '--- ELF file header ---'; \$OO_PS4_TOOLCHAIN/bin/linux/readelf -h eboot.elf 2>&1; echo '--- dynamic section entries ---'; \$OO_PS4_TOOLCHAIN/bin/linux/readelf -d eboot.elf 2>&1; echo '--- attempting create-eboot step ---'; make all"
+            bash -c "echo '=== Finding the real, official hello_world sample (proven to work with this exact SDK) ==='; find \$OO_PS4_TOOLCHAIN -ipath '*hello_world*' 2>/dev/null; find \$OO_PS4_TOOLCHAIN -ipath '*samples*' -maxdepth 3 -type d 2>/dev/null; echo '--- hello_world Makefile (real, working reference) ---'; find \$OO_PS4_TOOLCHAIN -ipath '*hello_world*Makefile*' -exec cat {} \\; 2>/dev/null; echo '--- hello_world main source (real, working reference) ---'; find \$OO_PS4_TOOLCHAIN -ipath '*hello_world*' -iname '*.c*' -exec cat {} \\; 2>/dev/null; echo '--- any sce_module / prx stub files bundled in the SDK ---'; find \$OO_PS4_TOOLCHAIN -iname '*.prx' -o -iname '*.sprx' 2>/dev/null; echo '--- attempting our own create-eboot step for comparison ---'; make all"
 
           echo "=== Build artifacts ==="
           ls -lh eboot.elf eboot.bin 2>&1 || true
