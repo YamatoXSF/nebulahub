@@ -114,6 +114,7 @@ stubs:
 	echo "" | $(CXX) --target=$(TARGET) -isysroot $(OO) -x c++ -c -o $(STUBS)/crtbegin.o -
 	echo "" | $(CXX) --target=$(TARGET) -isysroot $(OO) -x c++ -c -o $(STUBS)/crtend.o -
 	ar rc $(STUBS)/libgcc.a
+	ar rc $(STUBS)/libgcc_s.a
 
 %.o: %.cpp
 	$(CXX) $(CXXFLAGS) -c $< -o $@
