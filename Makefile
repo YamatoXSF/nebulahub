@@ -89,6 +89,7 @@ SRCS := \
     src/install/installer.cpp \
     src/ui/renderer.cpp \
     src/ui/screens.cpp
+    src/stubs/audio_stub.cpp
 
 OBJS := $(SRCS:.cpp=.o)
 
