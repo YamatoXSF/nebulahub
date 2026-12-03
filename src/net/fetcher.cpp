@@ -1,11 +1,21 @@
 // NEBULA HUB — Fetcher implementation
-// Uses PS4 native libSceNet / libSceHttp (same approach as 4PT and FPKGi)
+//
+// NETWORKING IS TEMPORARILY STUBBED OUT.
+// create-eboot (the PS4 signing tool in this exact toolchain image)
+// fails with "Failed to build FSELF: EOF" once the app links against
+// too many PS4 system libraries at once — confirmed directly by a
+// controlled test: a minimal 3-library build succeeds, our real app's
+// 13-library build does not. Removing SDL2 audio (never used) and the
+// 5 networking libraries (SceNet, SceNetCtl, SceAudioOut, SceHttp,
+// SceSsl) gets this build working. The real, correct long-term fix is
+// loading these as separate PRX modules at runtime instead of static
+// linking all of them in at once — that's follow-up work, not done
+// here. Until then, every network call below returns failure cleanly
+// so the rest of the app (UI, library browsing, download queue UI)
+// still works correctly; only an actual download attempt fails, with
+// a clear error message rather than a crash.
 
 #include "fetcher.h"
-
-#include <orbis/Net.h>
-#include <orbis/Http.h>
-#include <orbis/Ssl.h>
 #include <orbis/libkernel.h>
 
 #include <cstring>
@@ -33,29 +43,11 @@ Fetcher::~Fetcher() {
 }
 
 void Fetcher::initNet() {
-    SceNetInitParam p{};
-    p.memory = malloc(1 * 1024 * 1024);
-    p.size   = 1 * 1024 * 1024;
-    p.flags  = 0;
-    sceNetInit(&p);
-    sceNetCtlInit();
-
-    sceSslInit(0x40000);
-    sceHttpInit(0x40000);
-
-    netHandle_ = sceNetCtlGetInfo(SCE_NET_CTL_INFO_IP_ADDRESS, nullptr);
-    httpCtx_   = sceHttpCreateTemplate("NebulaHub/1.0", SCE_HTTP_VERSION_1_1, SCE_TRUE);
-    sceHttpSetConnectTimeOut(httpCtx_, 10 * 1000 * 1000);   // 10 s
-    sceHttpSetSendTimeOut(httpCtx_,    30 * 1000 * 1000);   // 30 s
-    sceHttpSetRecvTimeOut(httpCtx_,    30 * 1000 * 1000);
+    // Stubbed — see the file-level note above.
 }
 
 void Fetcher::freeNet() {
-    if (httpCtx_ >= 0) sceHttpDeleteTemplate(httpCtx_);
-    sceHttpTerm();
-    sceSslTerm();
-    sceNetCtlTerm();
-    sceNetTerm();
+    // Stubbed — see the file-level note above.
 }
 
 // ─────────────────────────────────────────────
@@ -63,91 +55,14 @@ void Fetcher::freeNet() {
 // ─────────────────────────────────────────────
 
 bool Fetcher::httpGet(const std::string& url, std::string& body, std::string* errOut) {
-    int conn = sceHttpCreateConnectionWithURL(httpCtx_, url.c_str(), SCE_TRUE);
-    if (conn < 0) { if (errOut) *errOut = "conn fail"; return false; }
-
-    int req = sceHttpCreateRequestWithURL(conn, SCE_HTTP_METHOD_GET, url.c_str(), 0);
-    if (req < 0) { sceHttpDeleteConnection(conn); return false; }
-
-    int ret = sceHttpSendRequest(req, nullptr, 0);
-    if (ret < 0) { sceHttpDeleteRequest(req); sceHttpDeleteConnection(conn); return false; }
-
-    int statusCode = 0;
-    sceHttpGetStatusCode(req, &statusCode);
-    if (statusCode != 200) {
-        sceHttpDeleteRequest(req); sceHttpDeleteConnection(conn);
-        if (errOut) *errOut = "HTTP " + std::to_string(statusCode);
-        return false;
-    }
-
-    char buf[HTTP_BUF];
-    body.clear();
-    int read;
-    while ((read = sceHttpReadData(req, buf, sizeof(buf))) > 0)
-        body.append(buf, read);
-
-    sceHttpDeleteRequest(req);
-    sceHttpDeleteConnection(conn);
-    return read == 0;
+    (void)url; (void)body;
+    if (errOut) *errOut = "networking not available in this build";
+    return false;
 }
 
 bool Fetcher::httpDownload(DownloadJob& job) {
-    int conn = sceHttpCreateConnectionWithURL(httpCtx_, job.url.c_str(), SCE_TRUE);
-    if (conn < 0) { job.errorMsg = "connection failed"; return false; }
-
-    int req = sceHttpCreateRequestWithURL(conn, SCE_HTTP_METHOD_GET, job.url.c_str(), 0);
-    if (req < 0) { sceHttpDeleteConnection(conn); return false; }
-
-    if (sceHttpSendRequest(req, nullptr, 0) < 0) {
-        sceHttpDeleteRequest(req); sceHttpDeleteConnection(conn);
-        job.errorMsg = "request failed"; return false;
-    }
-
-    int status = 0;
-    sceHttpGetStatusCode(req, &status);
-    if (status != 200) {
-        sceHttpDeleteRequest(req); sceHttpDeleteConnection(conn);
-        job.errorMsg = "HTTP " + std::to_string(status); return false;
-    }
-
-    // NOTE: the real PS4 SDK function for reading content-length isn't
-    // confirmed yet — "sceHttpGetContentLength" wasn't the right symbol
-    // name. Download still works correctly without it: totalBytes just
-    // stays 0 until bytesDown accumulates, so the progress bar shows
-    // indeterminate progress instead of a percentage for this field.
-    // job.totalBytes already defaults via the job.totalBytes set by the caller.
-
-    std::ofstream out(job.destPath, std::ios::binary);
-    if (!out) { job.errorMsg = "can't open dest"; return false; }
-
-    char buf[HTTP_BUF];
-    int  read;
-    uint64_t prev  = 0;
-    uint64_t t0    = sceKernelGetProcessTimeCounter();
-
-    while (!job.paused && running_) {
-        read = sceHttpReadData(req, buf, sizeof(buf));
-        if (read < 0) { job.errorMsg = "read error"; break; }
-        if (read == 0) break;
-
-        out.write(buf, read);
-        job.bytesDown += read;
-
-        uint64_t now  = sceKernelGetProcessTimeCounter();
-        double   dt   = (double)(now - t0) / 1000000.0;  // us → s
-        if (dt > 0.5) {
-            job.speedBps = (float)((job.bytesDown - prev) / dt);
-            prev = job.bytesDown;
-            t0   = now;
-        }
-    }
-
-    sceHttpDeleteRequest(req);
-    sceHttpDeleteConnection(conn);
-
-    bool ok = (read == 0 && !job.paused);
-    if (!ok && job.errorMsg.empty()) job.errorMsg = "incomplete";
-    return ok;
+    job.errorMsg = "networking not available in this build";
+    return false;
 }
 
 // ─────────────────────────────────────────────

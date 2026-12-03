@@ -36,7 +36,7 @@ int main() {
     sceUserServiceGetInitialUser(&userId);
 
     // SDL init
-    SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO);
+    SDL_Init(SDL_INIT_VIDEO);  // audio never used — dropping it avoids pulling in SceAudioOut
     IMG_Init(IMG_INIT_PNG | IMG_INIT_JPG);
     // TTF_Init() removed — SDL2_ttf isn't bundled in this toolchain image.
     // Text rendering is temporarily disabled; see Renderer::text().
