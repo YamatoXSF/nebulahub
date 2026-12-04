@@ -1,3 +1,5 @@
+rm Makefile
+cat > Makefile << 'EOF'
 # ─────────────────────────────────────────────────────────────
 #  NEBULA HUB — Makefile
 #  Designed to run INSIDE the official OpenOrbis Docker container:
@@ -39,22 +41,11 @@ CXXFLAGS := \
 
 # ── Why these stub files exist ──────────────────────────────────
 # This toolchain genuinely does not ship crtbegin.o, crtend.o, or
-# libgcc.a (confirmed by an exhaustive filesystem search — they do
-# not exist anywhere in the image). Every previous attempt to work
-# around their absence (-nostartfiles, -nodefaultlibs) suppressed
-# clang's STANDARD default linking behavior far more broadly than
-# intended, and very likely produced a non-standard .dynamic/segment
-# layout as a side effect — this toolchain's own readelf cannot even
-# read our .dynamic section ("Non-Sony ELF's are not supported"),
-# which is a strong sign something about our link is already
-# unusual before create-eboot ever touches it.
-#
-# Instead of suppressing clang's defaults, this satisfies the two
-# missing pieces with harmless empty placeholders, so clang links
-# EVERYTHING else — crt1.o/crti.o/crtn.o selection, dynamic section
-# population, segment layout — exactly the normal, standard way it
-# always does, which is far more likely to match what create-eboot
-# actually expects to parse.
+# libgcc.a/libgcc_s.a (confirmed by an exhaustive filesystem search).
+# Rather than suppressing clang's normal default linking behavior
+# (which earlier caused other problems), these are satisfied with
+# harmless empty placeholders so clang links everything else the
+# normal, standard way.
 LDFLAGS := \
     --target=$(TARGET) \
     -fuse-ld=lld \
@@ -69,6 +60,12 @@ LDFLAGS := \
     -Wl,--script=$(OO)/link.x \
     -L$(OO)/lib
 
+# NOTE: SceNet/SceNetCtl/SceAudioOut/SceHttp/SceSsl are intentionally
+# NOT linked — create-eboot fails with too many PS4 system libraries
+# linked at once (confirmed directly via a controlled test). Networking
+# is stubbed in src/net/fetcher.cpp until this is solved properly
+# (loading those as separate PRX modules at runtime instead of static
+# linking everything at once).
 LIBS := \
     -lSDL2 \
     -lSDL2_image \
@@ -88,20 +85,20 @@ SRCS := \
     src/input/controller.cpp \
     src/install/installer.cpp \
     src/ui/renderer.cpp \
-    src/ui/screens.cpp
+    src/ui/screens.cpp \
     src/stubs/audio_stub.cpp
 
 OBJS := $(SRCS:.cpp=.o)
 
-.PHONY: all clean eboot fself gp4 pkg stubs
+.PHONY: all clean stubs
 
 all: eboot.bin
 	@echo "eboot.bin built — GP4/PKG step handled separately until the real tool syntax is confirmed."
 
 # Real crt1.o/crti.o/crtn.o copied from the toolchain (confirmed to exist);
-# crtbegin.o/crtend.o/libgcc.a created empty since the toolchain has none.
-# All five end up in one directory so -B/-L have a single, unambiguous
-# search path and clang's normal default startup-file logic just works.
+# crtbegin.o/crtend.o/libgcc.a/libgcc_s.a created empty since the
+# toolchain has none. All five end up in one directory so -B/-L have a
+# single, unambiguous search path.
 stubs:
 	mkdir -p $(STUBS)
 	cp $(OO)/lib/crt1.o $(STUBS)/crt1.o
@@ -127,3 +124,5 @@ eboot.bin: eboot.elf
 
 clean:
 	rm -rf $(OBJS) eboot.elf eboot.bin project.gp4 $(STUBS)
+EOF
+echo "Makefile rewritten"
