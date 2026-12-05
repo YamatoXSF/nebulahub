@@ -1,15 +1,9 @@
-rm Makefile
-cat > Makefile << 'EOF'
 # ─────────────────────────────────────────────────────────────
 #  NEBULA HUB — Makefile
-#  Designed to run INSIDE the official OpenOrbis Docker container:
-#    docker run --rm -w /workspace -v "$(pwd)":/workspace \
-#      openorbisofficial/toolchain:latest make
-#
-#  Inside that container, OO_PS4_TOOLCHAIN is already set and
-#  clang/clang++/lld are already on PATH with the correct PS4
-#  musl libc + libc++ + SDL2 + PS4 stub libraries pre-built.
+#  Uses '>' instead of TAB for recipe lines (.RECIPEPREFIX below) —
+#  tabs get silently mangled by mobile clipboards/keyboards, '>' never does.
 # ─────────────────────────────────────────────────────────────
+.RECIPEPREFIX := >
 
 TARGET      := x86_64-pc-freebsd12-elf
 OO          := $(OO_PS4_TOOLCHAIN)
@@ -39,13 +33,6 @@ CXXFLAGS := \
     -rtlib=compiler-rt \
     --unwindlib=libunwind
 
-# ── Why these stub files exist ──────────────────────────────────
-# This toolchain genuinely does not ship crtbegin.o, crtend.o, or
-# libgcc.a/libgcc_s.a (confirmed by an exhaustive filesystem search).
-# Rather than suppressing clang's normal default linking behavior
-# (which earlier caused other problems), these are satisfied with
-# harmless empty placeholders so clang links everything else the
-# normal, standard way.
 LDFLAGS := \
     --target=$(TARGET) \
     -fuse-ld=lld \
@@ -60,12 +47,6 @@ LDFLAGS := \
     -Wl,--script=$(OO)/link.x \
     -L$(OO)/lib
 
-# NOTE: SceNet/SceNetCtl/SceAudioOut/SceHttp/SceSsl are intentionally
-# NOT linked — create-eboot fails with too many PS4 system libraries
-# linked at once (confirmed directly via a controlled test). Networking
-# is stubbed in src/net/fetcher.cpp until this is solved properly
-# (loading those as separate PRX modules at runtime instead of static
-# linking everything at once).
 LIBS := \
     -lSDL2 \
     -lSDL2_image \
@@ -93,36 +74,30 @@ OBJS := $(SRCS:.cpp=.o)
 .PHONY: all clean stubs
 
 all: eboot.bin
-	@echo "eboot.bin built — GP4/PKG step handled separately until the real tool syntax is confirmed."
+>@echo "eboot.bin built — GP4/PKG step handled separately until the real tool syntax is confirmed."
 
-# Real crt1.o/crti.o/crtn.o copied from the toolchain (confirmed to exist);
-# crtbegin.o/crtend.o/libgcc.a/libgcc_s.a created empty since the
-# toolchain has none. All five end up in one directory so -B/-L have a
-# single, unambiguous search path.
 stubs:
-	mkdir -p $(STUBS)
-	cp $(OO)/lib/crt1.o $(STUBS)/crt1.o
-	cp $(OO)/lib/crti.o $(STUBS)/crti.o
-	cp $(OO)/lib/crtn.o $(STUBS)/crtn.o
-	echo "" | $(CXX) --target=$(TARGET) -isysroot $(OO) -x c++ -c -o $(STUBS)/crtbegin.o -
-	echo "" | $(CXX) --target=$(TARGET) -isysroot $(OO) -x c++ -c -o $(STUBS)/crtend.o -
-	ar rc $(STUBS)/libgcc.a
-	ar rc $(STUBS)/libgcc_s.a
+>mkdir -p $(STUBS)
+>cp $(OO)/lib/crt1.o $(STUBS)/crt1.o
+>cp $(OO)/lib/crti.o $(STUBS)/crti.o
+>cp $(OO)/lib/crtn.o $(STUBS)/crtn.o
+>echo "" | $(CXX) --target=$(TARGET) -isysroot $(OO) -x c++ -c -o $(STUBS)/crtbegin.o -
+>echo "" | $(CXX) --target=$(TARGET) -isysroot $(OO) -x c++ -c -o $(STUBS)/crtend.o -
+>ar rc $(STUBS)/libgcc.a
+>ar rc $(STUBS)/libgcc_s.a
 
 %.o: %.cpp
-	$(CXX) $(CXXFLAGS) -c $< -o $@
+>$(CXX) $(CXXFLAGS) -c $< -o $@
 
 eboot.elf: stubs $(OBJS)
-	$(LD) $(LDFLAGS) $(OBJS) $(LIBS) -o $@
+>$(LD) $(LDFLAGS) $(OBJS) $(LIBS) -o $@
 
 eboot.bin: eboot.elf
-	$(OO)/bin/linux/create-eboot \
-	    -in eboot.elf \
-	    -out eboot.bin \
-	    -paid 0x3800000000000011 \
-	    -ptype fake
+>$(OO)/bin/linux/create-eboot \
+>    -in eboot.elf \
+>    -out eboot.bin \
+>    -paid 0x3800000000000011 \
+>    -ptype fake
 
 clean:
-	rm -rf $(OBJS) eboot.elf eboot.bin project.gp4 $(STUBS)
-EOF
-echo "Makefile rewritten"
+>rm -rf $(OBJS) eboot.elf eboot.bin project.gp4 $(STUBS)
