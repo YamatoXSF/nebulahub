@@ -67,7 +67,8 @@ jobs:
             -w /workspace \
             -v "$(pwd)":/workspace \
             openorbisofficial/toolchain:latest \
-            bash -c "make all"
+              openorbisofficial/toolchain:latest \
+  bash -c "apt-get update -qq && apt-get install -y -qq python3 2>&1 | tail -5; make eboot.elf; echo '--- make_fself.py --help ---'; python3 /lib/OpenOrbisSDK/scripts/make_fself.py --help 2>&1; echo '--- trying it on our real eboot.elf ---'; python3 /lib/OpenOrbisSDK/scripts/make_fself.py eboot.elf eboot.bin 2>&1; ls -la eboot.bin 2>&1"bash -c "make all"
 
           echo "=== Build artifacts ==="
           ls -lh eboot.elf eboot.bin 2>&1 || true
